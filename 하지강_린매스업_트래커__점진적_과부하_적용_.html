@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="린매스업" />
+  <meta name="theme-color" content="#09090b" />
+  <title>하지강 린매스업 트래커</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Pretendard / Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Apple SD Gothic Neo', 'Malgun Gothic', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            },
+            accent: {
+              400: '#34d399',
+              500: '#10b981',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Safe area padding for iPhone notch & home indicator */
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(env(safe-area-inset-bottom) + 84px);
+    }
+
+    .bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Hide scrollbar for clean horizontal tab strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth number inputs */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Custom subtle glass surface */
+    .glass-card {
+      background: rgba(24, 24, 27, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(63, 63, 70, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast / Message Box Container (No alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-700 p-5 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-bold text-zinc-100">확인</h3>
+      <p id="confirm-message" class="mt-2 text-sm text-zinc-400 leading-relaxed"></p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-200 text-sm font-semibold active:scale-95 transition">취소</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold active:scale-95 transition">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h1 class="text-base font-extrabold tracking-tight text-white">하지강 린매스업</h1>
+        </div>
+        <p class="text-[11px] text-zinc-400 mt-0.5">점진적 과부하 · 단백질 140~170g</p>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="exportDataJSON()" title="JSON 백업" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-sky-400 active:scale-95 transition">
+          <i class="fa-solid fa-download mr-1"></i>백업
+        </button>
+        <label title="JSON 복원" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-bold text-emerald-400 active:scale-95 transition cursor-pointer">
+          <i class="fa-solid fa-upload mr-1"></i>복원
+          <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
+        </label>
+        <span id="header-date-badge" class="hidden sm:inline-block rounded-lg bg-zinc-900 border border-zinc-800 px-2 py-1.5 text-[11px] font-semibold text-zinc-300"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating Rest Timer Banner -->
+  <div id="timer-bar" class="fixed left-1/2 -translate-x-1/2 bottom-[calc(env(safe-area-inset-bottom)+74px)] z-50 hidden w-[94%] max-w-lg">
+    <div class="rounded-2xl bg-zinc-900/95 border border-sky-500/50 shadow-2xl shadow-sky-950/50 px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-sky-500/20 flex items-center justify-center text-sky-400">
+          <i class="fa-solid fa-stopwatch text-lg"></i>
+        </div>
+        <div>
+          <p class="text-[11px] text-sky-300 font-semibold">휴식 타이머</p>
+          <p id="timer-display" class="text-xl font-extrabold tabular-nums text-white leading-tight">02:00</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="adjustTimer(-15)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-xs font-bold text-zinc-200 active:scale-95">-15s</button>
+        <button onclick="adjustTimer(30)" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-xs font-bold text-zinc-200 active:scale-95">+30s</button>
+        <button id="timer-toggle-btn" onclick="toggleTimerPause()" class="h-8 w-8 rounded-lg bg-sky-600 text-white flex items-center justify-center active:scale-95">
+          <i class="fa-solid fa-pause text-xs"></i>
+        </button>
+        <button onclick="stopTimer()" class="h-8 w-8 rounded-lg bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center active:scale-95">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <!-- ==================== TAB 1: WORKOUT ==================== -->
+    <section id="tab-workout" class="space-y-4">
+      <!-- Day Selector Tabs -->
+      <div class="grid grid-cols-4 gap-2" id="day-selector">
+        <button data-day="1" onclick="selectDay(1)" class="day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border">
+          <div class="text-xs font-extrabold">Day 1</div>
+          <div class="text-[10px] opacity-80 truncate">가슴·어깨·삼두</div>
+        </button>
+        <button data-day="2" onclick="selectDay(2)" class="day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border">
+          <div class="text-xs font-extrabold">Day 2</div>
+          <div class="text-[10px] opacity-80 truncate">등·후면·이두</div>
+        </button>
+        <button data-day="3" onclick="selectDay(3)" class="day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border">
+          <div class="text-xs font-extrabold">Day 3</div>
+          <div class="text-[10px] opacity-80 truncate">하체(유지)</div>
+        </button>
+        <button data-day="4" onclick="selectDay(4)" class="day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border">
+          <div class="text-xs font-extrabold">Day 4</div>
+          <div class="text-[10px] opacity-80 truncate">상체·어깨·팔</div>
+        </button>
+      </div>
+
+      <!-- Day Summary Stats Card -->
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <h2 id="workout-day-title" class="text-base font-extrabold text-white"></h2>
+            <p id="workout-day-subtitle" class="text-xs text-zinc-400 mt-0.5"></p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="applyAllRecommendations()" class="text-[11px] font-bold text-emerald-300 hover:text-emerald-200 px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 active:scale-95 transition">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>추천 일괄 적용
+            </button>
+            <button onclick="resetCurrentDayDraft()" class="text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 px-2 py-1.5 rounded-lg bg-zinc-800/80 active:scale-95 transition">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="rounded-xl bg-zinc-950/70 border border-zinc-800/80 p-2.5 text-center">
+            <p class="text-[10px] text-zinc-400 font-medium">완료 세트</p>
+            <p id="summary-sets" class="text-base font-extrabold text-white tabular-nums mt-0.5">0 / 0</p>
+          </div>
+          <div class="rounded-xl bg-zinc-950/70 border border-zinc-800/80 p-2.5 text-center">
+            <p class="text-[10px] text-zinc-400 font-medium">총 볼륨</p>
+            <p id="summary-volume" class="text-base font-extrabold text-sky-400 tabular-nums mt-0.5">0 kg</p>
+          </div>
+          <div class="rounded-xl bg-zinc-950/70 border border-zinc-800/80 p-2.5 text-center">
+            <p class="text-[10px] text-zinc-400 font-medium">달성률</p>
+            <p id="summary-progress" class="text-base font-extrabold text-emerald-400 tabular-nums mt-0.5">0%</p>
+          </div>
+        </div>
+        <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-3">
+          <div id="summary-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Exercise Cards List -->
+      <div id="exercise-list" class="space-y-3"></div>
+
+      <!-- Cardio / Finisher Card -->
+      <div id="cardio-card" class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="h-10 w-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-person-walking text-lg"></i>
+          </div>
+          <div>
+            <p id="cardio-title" class="text-sm font-bold text-white">마무리 유산소</p>
+            <p id="cardio-desc" class="text-xs text-zinc-400">경사 걷기 20분</p>
+          </div>
+        </div>
+        <label class="relative inline-flex items-center cursor-pointer">
+          <input type="checkbox" id="cardio-checkbox" onchange="toggleCardio(this.checked)" class="sr-only peer" />
+          <div class="w-12 h-7 bg-zinc-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5.5 after:w-5.5 after:h-[22px] after:w-[22px] after:transition-all peer-checked:bg-emerald-500"></div>
+        </label>
+      </div>
+
+      <!-- Save Workout Button -->
+      <div class="pt-1 pb-2">
+        <button onclick="saveWorkoutSession()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-sm shadow-lg shadow-sky-900/40 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-floppy-disk"></i>
+          <span>오늘 운동 기록 저장</span>
+        </button>
+        <p class="text-[11px] text-zinc-500 text-center mt-2">입력 내용은 기기에 자동 저장되며, 저장 버튼으로 히스토리에 확정됩니다.</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DIET & WEIGHT ==================== -->
+    <section id="tab-diet" class="hidden space-y-4">
+      <!-- Date Picker & Weekly Gauge -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-white">식단 &amp; 체중 체크</h2>
+            <p class="text-xs text-zinc-400 mt-0.5">점심 일반식 고정 · 저녁 탄수/야식 통제</p>
+          </div>
+          <input type="date" id="diet-date-input" onchange="changeDietDate(this.value)" class="rounded-xl bg-zinc-950 border border-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-zinc-200 focus:outline-none focus:border-sky-500" />
+        </div>
+
+        <!-- Weekly Completion Gauge -->
+        <div class="rounded-xl bg-zinc-950/80 border border-zinc-800/80 p-3">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-zinc-300"><i class="fa-solid fa-calendar-check text-emerald-400 mr-1.5"></i>최근 7일 식단 체크 완료율</span>
+            <span id="weekly-diet-rate" class="font-extrabold text-emerald-400 tabular-nums">0%</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
+            <div id="weekly-diet-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-300 transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <div id="weekly-diet-dots" class="grid grid-cols-7 gap-1.5 mt-3"></div>
+        </div>
+      </div>
+
+      <!-- Daily Meal Checklist -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-utensils text-sky-400"></i>
+          오늘의 식단 체크리스트
+        </h3>
+
+        <!-- Breakfast -->
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 cursor-pointer active:scale-[0.99] transition">
+          <input type="checkbox" id="meal-breakfast" onchange="updateDietDraft()" class="mt-1 h-5 w-5 rounded-md accent-emerald-500 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-zinc-100">아침 (간편식)</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">단백질 25~35g</span>
+            </div>
+            <p class="text-xs text-zinc-400 mt-1">그릭요거트+바나나+쉐이크 / 삶은달걀 3개 등</p>
+          </div>
+        </label>
+
+        <!-- Lunch -->
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 cursor-pointer active:scale-[0.99] transition">
+          <input type="checkbox" id="meal-lunch" onchange="updateDietDraft()" class="mt-1 h-5 w-5 rounded-md accent-emerald-500 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-zinc-100">점심 (일반식 고정)</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">국물·양념 절반</span>
+            </div>
+            <p class="text-xs text-zinc-400 mt-1">밥 1공기 내외 + 메인 단백질 반찬 넉넉히</p>
+          </div>
+        </label>
+
+        <!-- Dinner -->
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 cursor-pointer active:scale-[0.99] transition">
+          <input type="checkbox" id="meal-dinner" onchange="updateDietDraft()" class="mt-1 h-5 w-5 rounded-md accent-emerald-500 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-zinc-100">저녁 (체지방 감량 핵심)</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">단백질 150~200g</span>
+            </div>
+            <p class="text-xs text-zinc-400 mt-1">단백질 + 채소 중심 (탄수화물/야식/음주 절제)</p>
+          </div>
+        </label>
+
+        <!-- Supplement -->
+        <label class="flex items-start gap-3 p-3 rounded-xl bg-zinc-950/70 border border-zinc-800 cursor-pointer active:scale-[0.99] transition">
+          <input type="checkbox" id="meal-creatine" onchange="updateDietDraft()" class="mt-1 h-5 w-5 rounded-md accent-emerald-500 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-zinc-100">보충제: 크레아틴</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300">3~5g</span>
+            </div>
+            <p class="text-xs text-zinc-400 mt-1">충분한 수분 섭취와 함께 매일 꾸준히 복용</p>
+          </div>
+        </label>
+      </div>
+
+      <!-- Body Metrics Input -->
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-weight-scale text-emerald-400"></i>
+          오늘의 체중 &amp; 체지방 기록
+        </h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="diet-weight" class="block text-[11px] font-semibold text-zinc-400 mb-1">체중 (kg)</label>
+            <input type="number" step="0.1" id="diet-weight" placeholder="예: 92.4" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label for="diet-bodyfat" class="block text-[11px] font-semibold text-zinc-400 mb-1">체지방률 (%)</label>
+            <input type="number" step="0.1" id="diet-bodyfat" placeholder="예: 20.8" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+        <div>
+          <label for="diet-memo" class="block text-[11px] font-semibold text-zinc-400 mb-1">간단 메모 (컨디션/식단 변수)</label>
+          <textarea id="diet-memo" rows="2" placeholder="예: 점심 제육백반 국물 남김, 컨디션 좋음" class="w-full rounded-xl bg-zinc-950 border border-zinc-700 px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500 resize-none"></textarea>
+        </div>
+        <button onclick="saveDietLog()" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-sm shadow-lg shadow-emerald-950/40 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-check-circle"></i>
+          <span>식단 / 체중 기록 저장</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY & BACKUP ==================== -->
+    <section id="tab-history" class="hidden space-y-4">
+      <!-- Backup & Restore Card -->
+      <div class="glass-card rounded-2xl p-4">
+        <h2 class="text-sm font-extrabold text-white flex items-center gap-2 mb-3">
+          <i class="fa-solid fa-shield-halved text-sky-400"></i>
+          데이터 백업 &amp; 복원 (JSON)
+        </h2>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportDataJSON()" class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-bold active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-download text-sky-400"></i>내보내기(백업)
+          </button>
+          <label class="py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-bold active:scale-95 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-upload text-emerald-400"></i>불러오기(복원)
+            <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
+          </label>
+        </div>
+        <p class="text-[11px] text-zinc-500 mt-2">모든 기록은 브라우저 localStorage에 저장됩니다. 기기 변경 전 JSON 파일로 백업하세요.</p>
+      </div>
+
+      <!-- History Sub-filter -->
+      <div class="flex gap-2 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+        <button id="hist-filter-workout" onclick="switchHistorySubtab('workout')" class="flex-1 py-2 rounded-lg text-xs font-bold transition bg-zinc-800 text-white">운동 기록</button>
+        <button id="hist-filter-diet" onclick="switchHistorySubtab('diet')" class="flex-1 py-2 rounded-lg text-xs font-bold transition text-zinc-400">체중 / 식단 기록</button>
+      </div>
+
+      <!-- Workout History List -->
+      <div id="history-workout-list" class="space-y-3"></div>
+
+      <!-- Diet History List -->
+      <div id="history-diet-list" class="hidden space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Tab Navigation -->
+  <nav class="bottom-nav fixed bottom-0 left-0 right-0 z-40 bg-zinc-950/95 backdrop-blur-lg border-t border-zinc-800/90">
+    <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
+      <button data-tab="workout" onclick="switchTab('workout')" class="nav-btn flex flex-col items-center justify-center gap-1 text-sky-400 transition active:scale-95">
+        <i class="fa-solid fa-dumbbell text-lg"></i>
+        <span class="text-[10px] font-bold">오늘 운동</span>
+      </button>
+      <button data-tab="diet" onclick="switchTab('diet')" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition active:scale-95">
+        <i class="fa-solid fa-bowl-food text-lg"></i>
+        <span class="text-[10px] font-bold">식단 / 체중</span>
+      </button>
+      <button data-tab="history" onclick="switchTab('history')" class="nav-btn flex flex-col items-center justify-center gap-1 text-zinc-500 transition active:scale-95">
+        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+        <span class="text-[10px] font-bold">기록 히스토리</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    /*************************************************************************
+     * 1. ROUTINE TEMPLATE DATA (Upper-body focused 4-Day Lean Mass Split)
+     *************************************************************************/
+    const ROUTINE_TEMPLATES = {
+      1: {
+        title: "Day 1: 가슴 · 전면/측면 어깨 · 삼두",
+        subtitle: "총 21세트 (가슴·어깨 프레임 확장 + 삼두 소진)",
+        cardio: { title: "마무리 유산소", desc: "경사 걷기 20분 (인클라인 8~12%)" },
+        exercises: [
+          {
+            id: "d1_bench",
+            name: "바벨 벤치프레스",
+            target: "4세트 × 6~8회",
+            targetMin: 6,
+            targetMax: 8,
+            step: 2.5,
+            type: "compound",
+            restSec: 150,
+            hint: "작업중량 80kg×6(3셋) + 탑셋 90kg×3(1셋)",
+            isCompound: true,
+            defaultSets: [
+              { weight: 80, reps: 6, done: false },
+              { weight: 80, reps: 6, done: false },
+              { weight: 80, reps: 6, done: false },
+              { weight: 90, reps: 3, done: false },
+            ]
+          },
+          {
+            id: "d1_incline_db",
+            name: "인클라인 덤벨 프레스",
+            target: "4세트 × 8~12회",
+            targetMin: 8,
+            targetMax: 12,
+            step: 2,
+            type: "compound",
+            restSec: 120,
+            hint: "한 손당 22kg 기준",
+            isCompound: true,
+            defaultSets: [
+              { weight: 22, reps: 10, done: false },
+              { weight: 22, reps: 10, done: false },
+              { weight: 22, reps: 9, done: false },
+              { weight: 22, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d1_dips",
+            name: "딥스 / 머신 체스트 프레스",
+            target: "3세트 × 8~12회",
+            targetMin: 8,
+            targetMax: 12,
+            step: 2.5,
+            type: "compound",
+            restSec: 120,
+            hint: "맨몸 0kg (상체 15~20° 숙이기)",
+            isCompound: true,
+            defaultSets: [
+              { weight: 0, reps: 10, done: false },
+              { weight: 0, reps: 10, done: false },
+              { weight: 0, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d1_fly",
+            name: "펙덱 플라이",
+            target: "3세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "가슴 수축·고립 마무리",
+            isCompound: false,
+            defaultSets: [
+              { weight: 45, reps: 12, done: false },
+              { weight: 45, reps: 12, done: false },
+              { weight: 45, reps: 12, done: false },
+            ]
+          },
+          {
+            id: "d1_srl",
+            name: "사이드 레터럴 레이즈",
+            target: "4세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 1,
+            type: "isolation",
+            restSec: 60,
+            hint: "8kg 기준 (승모근 개입 최소)",
+            isCompound: false,
+            defaultSets: [
+              { weight: 8, reps: 15, done: false },
+              { weight: 8, reps: 15, done: false },
+              { weight: 8, reps: 14, done: false },
+              { weight: 8, reps: 13, done: false },
+            ]
+          },
+          {
+            id: "d1_tri",
+            name: "트라이셉스 푸쉬다운",
+            target: "3세트 × 10~15회",
+            targetMin: 10,
+            targetMax: 15,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "삼두 마무리",
+            isCompound: false,
+            defaultSets: [
+              { weight: 25, reps: 15, done: false },
+              { weight: 25, reps: 15, done: false },
+              { weight: 25, reps: 15, done: false },
+            ]
+          }
+        ]
+      },
+      2: {
+        title: "Day 2: 등 · 후면 어깨 · 이두",
+        subtitle: "총 20세트 + 복근 (역삼각형 라인·두께)",
+        cardio: { title: "복근 마무리", desc: "행잉 레그레이즈 3세트 × 12~15회" },
+        exercises: [
+          {
+            id: "d2_lat",
+            name: "와이드 그립 렛풀다운",
+            target: "4세트 × 8~12회",
+            targetMin: 8,
+            targetMax: 12,
+            step: 2.5,
+            type: "compound",
+            restSec: 120,
+            hint: "팔꿈치를 옆구리 아래로 찍는 느낌",
+            isCompound: true,
+            defaultSets: [
+              { weight: 55, reps: 10, done: false },
+              { weight: 55, reps: 10, done: false },
+              { weight: 55, reps: 9, done: false },
+              { weight: 55, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d2_bbrow",
+            name: "바벨 로우",
+            target: "4세트 × 8~10회",
+            targetMin: 8,
+            targetMax: 10,
+            step: 2.5,
+            type: "compound",
+            restSec: 120,
+            hint: "허리 중립 유지, 배꼽 방향으로 당기기",
+            isCompound: true,
+            defaultSets: [
+              { weight: 60, reps: 10, done: false },
+              { weight: 60, reps: 9, done: false },
+              { weight: 60, reps: 8, done: false },
+              { weight: 60, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d2_scrow",
+            name: "시티드 케이블 로우",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 2,
+            type: "compound",
+            restSec: 90,
+            hint: "중부 등 두께 자극",
+            isCompound: true,
+            defaultSets: [
+              { weight: 50, reps: 12, done: false },
+              { weight: 50, reps: 11, done: false },
+              { weight: 50, reps: 10, done: false },
+            ]
+          },
+          {
+            id: "d2_onearm",
+            name: "원암 덤벨 로우",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 2,
+            type: "compound",
+            restSec: 90,
+            hint: "한쪽당 무게 기록 (24kg 기준)",
+            isCompound: true,
+            defaultSets: [
+              { weight: 24, reps: 12, done: false },
+              { weight: 24, reps: 11, done: false },
+              { weight: 24, reps: 10, done: false },
+            ]
+          },
+          {
+            id: "d2_face",
+            name: "페이스 풀",
+            target: "3세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "후면 어깨·어깨 안정화",
+            isCompound: false,
+            defaultSets: [
+              { weight: 20, reps: 15, done: false },
+              { weight: 20, reps: 14, done: false },
+              { weight: 20, reps: 12, done: false },
+            ]
+          },
+          {
+            id: "d2_curl",
+            name: "덤벨 컬",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 1,
+            type: "isolation",
+            restSec: 60,
+            hint: "반동 없이 이두 고립",
+            isCompound: false,
+            defaultSets: [
+              { weight: 12, reps: 12, done: false },
+              { weight: 12, reps: 11, done: false },
+              { weight: 12, reps: 10, done: false },
+            ]
+          }
+        ]
+      },
+      3: {
+        title: "Day 3: 하체 (유지 중심)",
+        subtitle: "총 12세트 (두께 증가 억제 · 코어/대사 유지)",
+        cardio: { title: "마무리 유산소", desc: "경사 걷기 또는 싸이클 25~30분" },
+        exercises: [
+          {
+            id: "d3_squat",
+            name: "바벨 백스쿼트",
+            target: "3세트 × 6~8회",
+            targetMin: 6,
+            targetMax: 8,
+            step: 2.5,
+            type: "compound",
+            restSec: 150,
+            hint: "80kg 유지 (여력 RIR 1~2 남기기)",
+            isCompound: true,
+            defaultSets: [
+              { weight: 80, reps: 6, done: false },
+              { weight: 80, reps: 6, done: false },
+              { weight: 80, reps: 6, done: false },
+            ]
+          },
+          {
+            id: "d3_rdl",
+            name: "루마니안 데드리프트",
+            target: "3세트 × 6~8회",
+            targetMin: 6,
+            targetMax: 8,
+            step: 2.5,
+            type: "compound",
+            restSec: 120,
+            hint: "후면 사슬·햄스트링 스트레칭 집중",
+            isCompound: true,
+            defaultSets: [
+              { weight: 100, reps: 8, done: false },
+              { weight: 100, reps: 8, done: false },
+              { weight: 100, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d3_legcurl",
+            name: "레그 컬 머신",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "햄스트링 고립",
+            isCompound: false,
+            defaultSets: [
+              { weight: 45, reps: 12, done: false },
+              { weight: 45, reps: 12, done: false },
+              { weight: 45, reps: 10, done: false },
+            ]
+          },
+          {
+            id: "d3_crunch",
+            name: "케이블 크런치",
+            target: "3세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "코어 수축 집중",
+            isCompound: false,
+            defaultSets: [
+              { weight: 35, reps: 15, done: false },
+              { weight: 35, reps: 15, done: false },
+              { weight: 35, reps: 12, done: false },
+            ]
+          }
+        ]
+      },
+      4: {
+        title: "Day 4: 상체 보완 · 어깨/팔 특화",
+        subtitle: "총 21세트 (어깨·등 주 2회 자극 + 팔 볼륨)",
+        cardio: { title: "마무리 유산소", desc: "경사 걷기 20분" },
+        exercises: [
+          {
+            id: "d4_ohp",
+            name: "덤벨 숄더 프레스",
+            target: "4세트 × 8~10회",
+            targetMin: 8,
+            targetMax: 10,
+            step: 2,
+            type: "compound",
+            restSec: 120,
+            hint: "코어 단단히 잡고 수직 프레스",
+            isCompound: true,
+            defaultSets: [
+              { weight: 20, reps: 10, done: false },
+              { weight: 20, reps: 9, done: false },
+              { weight: 20, reps: 8, done: false },
+              { weight: 20, reps: 8, done: false },
+            ]
+          },
+          {
+            id: "d4_srl",
+            name: "사이드 레터럴 레이즈",
+            target: "5세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 1,
+            type: "isolation",
+            restSec: 60,
+            hint: "8kg 기준 (주 2회 자극)",
+            isCompound: false,
+            defaultSets: [
+              { weight: 8, reps: 15, done: false },
+              { weight: 8, reps: 15, done: false },
+              { weight: 8, reps: 14, done: false },
+              { weight: 8, reps: 13, done: false },
+              { weight: 8, reps: 12, done: false },
+            ]
+          },
+          {
+            id: "d4_cable",
+            name: "케이블 크로스오버",
+            target: "3세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 1,
+            type: "isolation",
+            restSec: 60,
+            hint: "윗가슴·안쪽 자극 펌핑",
+            isCompound: false,
+            defaultSets: [
+              { weight: 15, reps: 12, done: false },
+              { weight: 15, reps: 12, done: false },
+              { weight: 15, reps: 12, done: false },
+            ]
+          },
+          {
+            id: "d4_armpull",
+            name: "암 풀다운",
+            target: "3세트 × 12~15회",
+            targetMin: 12,
+            targetMax: 15,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "광배 고립 (등 주 2회 자극)",
+            isCompound: false,
+            defaultSets: [
+              { weight: 25, reps: 12, done: false },
+              { weight: 25, reps: 12, done: false },
+              { weight: 25, reps: 12, done: false },
+            ]
+          },
+          {
+            id: "d4_ezcurl",
+            name: "이지바 컬",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "이두 집중",
+            isCompound: false,
+            defaultSets: [
+              { weight: 25, reps: 12, done: false },
+              { weight: 25, reps: 11, done: false },
+              { weight: 25, reps: 10, done: false },
+            ]
+          },
+          {
+            id: "d4_ohext",
+            name: "오버헤드 트라이셉스 익스텐션",
+            target: "3세트 × 10~12회",
+            targetMin: 10,
+            targetMax: 12,
+            step: 2,
+            type: "isolation",
+            restSec: 60,
+            hint: "삼두 장두 스트레칭 자극",
+            isCompound: false,
+            defaultSets: [
+              { weight: 20, reps: 12, done: false },
+              { weight: 20, reps: 11, done: false },
+              { weight: 20, reps: 10, done: false },
+            ]
+          }
+        ]
+      }
+    };
+
+    /*************************************************************************
+     * 2. STATE & LOCALSTORAGE MANAGEMENT (With Initial Seed Session)
+     *************************************************************************/
+    const STORAGE_KEY = "hajigang_leanmass_tracker_v2";
+
+    function createSeedWorkoutHistory() {
+      const d = new Date();
+      d.setDate(d.getDate() - 4);
+      const offset = d.getTimezoneOffset() * 60000;
+      const sampleDate = new Date(d.getTime() - offset).toISOString().split("T")[0];
+      return [
+        {
+          id: "w_seed_day1",
+          date: sampleDate,
+          timestamp: "20:15",
+          day: 1,
+          dayTitle: "Day 1: 가슴 · 전면/측면 어깨 · 삼두",
+          doneSets: 11,
+          totalVolume: 3320,
+          cardioDone: true,
+          cardioDesc: "경사 걷기 20분 (인클라인 8~12%)",
+          exercises: [
+            {
+              id: "d1_bench",
+              name: "바벨 벤치프레스",
+              sets: [
+                { weight: 80, reps: 6 },
+                { weight: 80, reps: 6 },
+                { weight: 80, reps: 6 },
+                { weight: 90, reps: 3 }
+              ],
+              volume: 1710,
+              best1RM: 99
+            },
+            {
+              id: "d1_incline_db",
+              name: "인클라인 덤벨 프레스",
+              sets: [
+                { weight: 22, reps: 12 },
+                { weight: 22, reps: 12 },
+                { weight: 22, reps: 12 },
+                { weight: 22, reps: 12 }
+              ],
+              volume: 1056,
+              best1RM: 30.8
+            },
+            {
+              id: "d1_tri",
+              name: "트라이셉스 푸쉬다운",
+              sets: [
+                { weight: 25, reps: 15 },
+                { weight: 25, reps: 15 },
+                { weight: 25, reps: 15 }
+              ],
+              volume: 1125,
+              best1RM: 37.5
+            }
+          ]
+        }
+      ];
+    }
+
+    function getTodayISO() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - offset).toISOString().split("T")[0];
+    }
+
+    function createInitialDrafts() {
+      const drafts = {};
+      for (let day = 1; day <= 4; day++) {
+        const tpl = ROUTINE_TEMPLATES[day];
+        drafts[day] = {
+          cardioDone: false,
+          exercises: {}
+        };
+        tpl.exercises.forEach(ex => {
+          drafts[day].exercises[ex.id] = ex.defaultSets.map(s => ({ ...s }));
+        });
+      }
+      return drafts;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            selectedDay: parsed.selectedDay || 1,
+            drafts: parsed.drafts || createInitialDrafts(),
+            workoutHistory: Array.isArray(parsed.workoutHistory) ? parsed.workoutHistory : createSeedWorkoutHistory(),
+            dietLogs: parsed.dietLogs && typeof parsed.dietLogs === "object" ? parsed.dietLogs : {}
+          };
+        }
+      } catch (e) {
+        console.error("Failed to load state:", e);
+      }
+      return {
+        selectedDay: 1,
+        drafts: createInitialDrafts(),
+        workoutHistory: createSeedWorkoutHistory(),
+        dietLogs: {}
+      };
+    }
+
+    let state = loadState();
+    let currentDietDate = getTodayISO();
+    let activeHistorySubtab = "workout";
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast("저장 공간이 부족하여 저장하지 못했습니다.", "error");
+      }
+    }
+
+    /*************************************************************************
+     * 3. UI UTILITIES (Toast & Custom Confirm Modal)
+     *************************************************************************/
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-emerald-950/95 border-emerald-500/60 text-emerald-200",
+        error: "bg-rose-950/95 border-rose-500/60 text-rose-200",
+        info: "bg-zinc-900/95 border-sky-500/60 text-sky-200"
+      };
+      const icons = {
+        success: "fa-circle-check text-emerald-400",
+        error: "fa-circle-exclamation text-rose-400",
+        info: "fa-circle-info text-sky-400"
+      };
+      toast.className = `pointer-events-auto rounded-2xl border px-4 py-3 text-xs font-bold shadow-2xl flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(-8px)";
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    let confirmCallback = null;
+    function showConfirm(title, message, onConfirm) {
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      confirmCallback = onConfirm;
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    document.getElementById("confirm-cancel-btn").addEventListener("click", () => {
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      confirmCallback = null;
+    });
+
+    document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+      const modal = document.getElementById("confirm-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      if (typeof confirmCallback === "function") confirmCallback();
+      confirmCallback = null;
+    });
+
+    /*************************************************************************
+     * 4. REST TIMER LOGIC
+     *************************************************************************/
+    let timerInterval = null;
+    let timerRemaining = 0;
+    let timerPaused = false;
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function startTimer(seconds) {
+      clearInterval(timerInterval);
+      timerRemaining = seconds;
+      timerPaused = false;
+      document.getElementById("timer-bar").classList.remove("hidden");
+      document.getElementById("timer-display").textContent = formatTime(timerRemaining);
+      document.getElementById("timer-toggle-btn").innerHTML = `<i class="fa-solid fa-pause text-xs"></i>`;
+
+      timerInterval = setInterval(() => {
+        if (!timerPaused) {
+          timerRemaining -= 1;
+          document.getElementById("timer-display").textContent = formatTime(timerRemaining);
+          if (timerRemaining <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            showToast("휴식 완료! 다음 세트를 시작하세요.", "success");
+            if (navigator.vibrate) {
+              try { navigator.vibrate([150, 80, 150]); } catch (_) {}
+            }
+            setTimeout(() => {
+              if (!timerInterval && timerRemaining <= 0) {
+                document.getElementById("timer-bar").classList.add("hidden");
+              }
+            }, 1500);
+          }
+        }
+      }, 1000);
+    }
+
+    function adjustTimer(delta) {
+      timerRemaining = Math.max(0, timerRemaining + delta);
+      document.getElementById("timer-display").textContent = formatTime(timerRemaining);
+    }
+
+    function toggleTimerPause() {
+      timerPaused = !timerPaused;
+      document.getElementById("timer-toggle-btn").innerHTML = timerPaused
+        ? `<i class="fa-solid fa-play text-xs"></i>`
+        : `<i class="fa-solid fa-pause text-xs"></i>`;
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerRemaining = 0;
+      document.getElementById("timer-bar").classList.add("hidden");
+    }
+
+    /*************************************************************************
+     * 5. PROGRESSIVE OVERLOAD ENGINE & WORKOUT RENDERING
+     *************************************************************************/
+    function calcEpley1RM(weight, reps) {
+      const w = Number(weight) || 0;
+      const r = Number(reps) || 0;
+      if (w <= 0 || r <= 0) return 0;
+      if (r === 1) return Math.round(w * 10) / 10;
+      return Math.round(w * (1 + r / 30) * 10) / 10;
+    }
+
+    function getMedian(arr) {
+      if (!arr.length) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function getLastSessionForDay(day) {
+      return state.workoutHistory.find(rec => Number(rec.day) === Number(day)) || null;
+    }
+
+    function getProgressiveRecommendation(day, exTemplate) {
+      const lastSession = getLastSessionForDay(day);
+      if (!lastSession || !Array.isArray(lastSession.exercises)) return null;
+      const prevEx = lastSession.exercises.find(e => (e.id && e.id === exTemplate.id) || e.name === exTemplate.name);
+      if (!prevEx || !Array.isArray(prevEx.sets) || prevEx.sets.length === 0) return null;
+
+      // Calculate median weight and exclude one-off heavy top sets (>= 10% above median)
+      const weights = prevEx.sets.map(s => Number(s.weight) || 0);
+      const medianW = getMedian(weights);
+      const workingSets = prevEx.sets.filter(s => {
+        const w = Number(s.weight) || 0;
+        if (medianW <= 0) return true;
+        return w < medianW * 1.1;
+      });
+      const excludedCount = prevEx.sets.length - workingSets.length;
+      if (workingSets.length === 0) return null;
+
+      const avgWeight = Math.round((workingSets.reduce((acc, s) => acc + (Number(s.weight) || 0), 0) / workingSets.length) * 10) / 10;
+      const avgReps = Math.round((workingSets.reduce((acc, s) => acc + (Number(s.reps) || 0), 0) / workingSets.length) * 10) / 10;
+      const allReachedMax = workingSets.every(s => (Number(s.reps) || 0) >= exTemplate.targetMax);
+      const baseWeight = getMedian(workingSets.map(s => Number(s.weight) || 0));
+
+      let status = "maintain";
+      let recommendedWeight = baseWeight;
+      let badgeText = "● 유지 추천";
+      let badgeClass = "bg-sky-500/15 text-sky-300 border-sky-500/30";
+
+      if (allReachedMax) {
+        status = "increase";
+        recommendedWeight = Math.round((baseWeight + exTemplate.step) * 10) / 10;
+        badgeText = `▲ +${exTemplate.step}kg 증량 추천`;
+        badgeClass = "bg-emerald-500/15 text-emerald-300 border-emerald-500/35";
+      } else if (avgReps < exTemplate.targetMin - 1) {
+        status = "decrease";
+        recommendedWeight = Math.max(0, Math.round((baseWeight - exTemplate.step) * 10) / 10);
+        badgeText = `▼ -${exTemplate.step}kg 조정 추천`;
+        badgeClass = "bg-amber-500/15 text-amber-300 border-amber-500/35";
+      }
+
+      return {
+        prevDate: lastSession.date,
+        prevAvgWeight: avgWeight,
+        prevAvgReps: avgReps,
+        prevBest1RM: prevEx.best1RM || 0,
+        excludedTopSets: excludedCount,
+        baseWeight,
+        recommendedWeight,
+        status,
+        badgeText,
+        badgeClass
+      };
+    }
+
+    function applyRecommendation(exId) {
+      const day = state.selectedDay;
+      const exTpl = ROUTINE_TEMPLATES[day].exercises.find(e => e.id === exId);
+      if (!exTpl) return;
+      const rec = getProgressiveRecommendation(day, exTpl);
+      if (!rec) {
+        showToast("직전 기록이 없어 추천 무게를 계산할 수 없습니다.", "info");
+        return;
+      }
+
+      const sets = state.drafts[day].exercises[exId];
+      const medianW = getMedian(sets.map(s => Number(s.weight) || 0));
+      sets.forEach(s => {
+        const w = Number(s.weight) || 0;
+        // Preserve intentional heavy top sets (>= 10% above median)
+        if (medianW > 0 && w >= medianW * 1.1) return;
+        s.weight = rec.recommendedWeight;
+      });
+      saveState();
+      renderWorkoutTab();
+      showToast(`${exTpl.name}: 추천 중량 ${rec.recommendedWeight}kg 적용됨`, "success");
+    }
+
+    function applyAllRecommendations() {
+      const day = state.selectedDay;
+      const tpl = ROUTINE_TEMPLATES[day];
+      let appliedCount = 0;
+
+      tpl.exercises.forEach(exTpl => {
+        const rec = getProgressiveRecommendation(day, exTpl);
+        if (!rec) return;
+        const sets = state.drafts[day].exercises[exTpl.id];
+        const medianW = getMedian(sets.map(s => Number(s.weight) || 0));
+        sets.forEach(s => {
+          const w = Number(s.weight) || 0;
+          if (medianW > 0 && w >= medianW * 1.1) return;
+          s.weight = rec.recommendedWeight;
+        });
+        appliedCount++;
+      });
+
+      if (appliedCount === 0) {
+        showToast(`Day ${day}의 직전 저장 기록이 아직 없습니다.`, "info");
+        return;
+      }
+      saveState();
+      renderWorkoutTab();
+      showToast(`Day ${day}: ${appliedCount}개 종목 추천 무게 일괄 적용 완료!`, "success");
+    }
+
+    function selectDay(day) {
+      state.selectedDay = day;
+      saveState();
+      renderWorkoutTab();
+    }
+
+    function renderWorkoutTab() {
+      const day = state.selectedDay;
+      const tpl = ROUTINE_TEMPLATES[day];
+      const draft = state.drafts[day] || { cardioDone: false, exercises: {} };
+
+      // Highlight selected day button
+      document.querySelectorAll(".day-btn").forEach(btn => {
+        const bDay = Number(btn.getAttribute("data-day"));
+        if (bDay === day) {
+          btn.className = "day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border bg-sky-500/20 border-sky-400 text-white shadow-inner";
+        } else {
+          btn.className = "day-btn rounded-xl py-2.5 px-1 text-center transition active:scale-95 border bg-zinc-900 border-zinc-800 text-zinc-400";
+        }
+      });
+
+      document.getElementById("workout-day-title").textContent = tpl.title;
+      document.getElementById("workout-day-subtitle").textContent = tpl.subtitle;
+      document.getElementById("cardio-title").textContent = tpl.cardio.title;
+      document.getElementById("cardio-desc").textContent = tpl.cardio.desc;
+      document.getElementById("cardio-checkbox").checked = !!draft.cardioDone;
+
+      const listEl = document.getElementById("exercise-list");
+      listEl.innerHTML = "";
+
+      tpl.exercises.forEach((ex, idx) => {
+        const sets = draft.exercises[ex.id] || ex.defaultSets.map(s => ({ ...s }));
+        let exBest1RM = 0;
+        let exVol = 0;
+        let exDone = 0;
+
+        sets.forEach(s => {
+          if (s.done) {
+            exDone += 1;
+            const w = Number(s.weight) || 0;
+            const r = Number(s.reps) || 0;
+            exVol += w * r;
+            const rm = calcEpley1RM(w, r);
+            if (rm > exBest1RM) exBest1RM = rm;
+          }
+        });
+
+        const card = document.createElement("div");
+        card.className = "glass-card rounded-2xl overflow-hidden";
+
+        const restLabel = ex.restSec >= 60 ? `${Math.floor(ex.restSec / 60)}분${ex.restSec % 60 ? ` ${ex.restSec % 60}초` : ""}` : `${ex.restSec}초`;
+        const rec = getProgressiveRecommendation(day, ex);
+
+        let recStripHTML = "";
+        if (rec) {
+          const rmDelta = exBest1RM > 0 && rec.prevBest1RM > 0 ? Math.round((exBest1RM - rec.prevBest1RM) * 10) / 10 : null;
+          const rmDeltaHTML = rmDelta === null
+            ? `<span class="text-zinc-500">-</span>`
+            : rmDelta > 0
+              ? `<span class="text-emerald-400">+${rmDelta}kg</span>`
+              : rmDelta < 0
+                ? `<span class="text-rose-400">${rmDelta}kg</span>`
+                : `<span class="text-zinc-300">동일</span>`;
+          recStripHTML = `
+            <div class="mt-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80 p-2.5 flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${rec.badgeClass}">${rec.badgeText}</span>
+                <button onclick="applyRecommendation('${ex.id}')" class="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-bold text-white active:scale-95 transition">
+                  추천 무게 적용 (${rec.recommendedWeight}kg)
+                </button>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-zinc-400 font-semibold">
+                <span>직전: <strong class="text-zinc-200">${rec.prevAvgWeight}kg×${rec.prevAvgReps}</strong>${rec.excludedTopSets > 0 ? " (탑셋 제외)" : ""}</span>
+                <span>추천: <strong class="text-emerald-400">${rec.recommendedWeight}kg</strong></span>
+                <span>1RM 변화: ${rmDeltaHTML}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        let setsRowsHTML = "";
+        sets.forEach((set, sIdx) => {
+          const rowBg = set.done ? "bg-emerald-500/10 border-emerald-500/30" : "bg-zinc-950/60 border-zinc-800/70";
+          setsRowsHTML += `
+            <div class="grid grid-cols-12 items-center gap-2 p-2 rounded-xl border ${rowBg} transition">
+              <div class="col-span-2 text-center text-xs font-extrabold ${set.done ? "text-emerald-400" : "text-zinc-400"}">
+                ${sIdx + 1}세트
+              </div>
+              <div class="col-span-4 relative">
+                <input type="number" step="0.5" value="${set.weight}"
+                  onchange="updateSetValue('${ex.id}', ${sIdx}, 'weight', this.value)"
+                  class="w-full rounded-lg bg-zinc-900 border border-zinc-700/80 pl-2 pr-7 py-1.5 text-center text-sm font-bold text-white focus:outline-none focus:border-sky-500" />
+                <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 font-semibold">kg</span>
+              </div>
+              <div class="col-span-3 relative">
+                <input type="number" step="1" value="${set.reps}"
+                  onchange="updateSetValue('${ex.id}', ${sIdx}, 'reps', this.value)"
+                  class="w-full rounded-lg bg-zinc-900 border border-zinc-700/80 pl-1.5 pr-6 py-1.5 text-center text-sm font-bold text-white focus:outline-none focus:border-sky-500" />
+                <span class="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-zinc-500 font-semibold">회</span>
+              </div>
+              <div class="col-span-3 flex justify-end items-center gap-1.5">
+                <button onclick="toggleSetDone('${ex.id}', ${sIdx}, ${ex.restSec})"
+                  class="w-full py-1.5 rounded-lg text-xs font-extrabold transition active:scale-90 flex items-center justify-center gap-1 ${
+                    set.done
+                      ? "bg-emerald-500 text-zinc-950 shadow-sm"
+                      : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                  }">
+                  <i class="fa-solid fa-check"></i>
+                  <span>${set.done ? "완료" : "체크"}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        });
+
+        card.innerHTML = `
+          <div class="p-3.5 border-b border-zinc-800/70">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center h-5 w-5 rounded-md bg-sky-500/20 text-sky-300 text-[11px] font-extrabold">${idx + 1}</span>
+                  <h3 class="text-sm font-extrabold text-white">${ex.name}</h3>
+                </div>
+                <p class="text-[11px] text-zinc-400 mt-1">${ex.target} · 휴식 ${restLabel} <span class="text-zinc-600">|</span> ${ex.hint}</p>
+              </div>
+              <button onclick="startTimer(${ex.restSec})" title="휴식 타이머 시작" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-zinc-800/90 text-sky-400 text-[11px] font-bold active:scale-95 transition">
+                <i class="fa-solid fa-stopwatch mr-1"></i>${restLabel}
+              </button>
+            </div>
+            <div class="flex items-center gap-3 mt-2.5 text-[11px] font-semibold">
+              <span class="text-zinc-400">완료 <strong class="text-white tabular-nums">${exDone}/${sets.length}</strong></span>
+              <span class="text-zinc-400">볼륨 <strong class="text-sky-400 tabular-nums">${exVol.toLocaleString()} kg</strong></span>
+              <span class="text-zinc-400">추정 1RM <strong class="text-emerald-400 tabular-nums">${exBest1RM > 0 ? exBest1RM + " kg" : "-"}</strong></span>
+            </div>
+            ${recStripHTML}
+          </div>
+          <div class="p-3 space-y-2">
+            ${setsRowsHTML}
+            <div class="flex items-center justify-between pt-1">
+              <button onclick="addSet('${ex.id}')" class="text-[11px] font-bold text-sky-400 px-2.5 py-1 rounded-lg bg-sky-500/10 active:scale-95 transition">
+                <i class="fa-solid fa-plus mr-1"></i>세트 추가
+              </button>
+              ${sets.length > 1 ? `
+              <button onclick="removeSet('${ex.id}')" class="text-[11px] font-bold text-zinc-500 hover:text-rose-400 px-2.5 py-1 rounded-lg active:scale-95 transition">
+                <i class="fa-solid fa-minus mr-1"></i>마지막 삭제
+              </button>` : ""}
+            </div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      });
+
+      updateWorkoutSummary();
+    }
+
+    function updateSetValue(exId, setIdx, field, rawVal) {
+      const day = state.selectedDay;
+      const val = Math.max(0, Number(rawVal) || 0);
+      state.drafts[day].exercises[exId][setIdx][field] = val;
+      saveState();
+      renderWorkoutTab();
+    }
+
+    function toggleSetDone(exId, setIdx, restSec) {
+      const day = state.selectedDay;
+      const setObj = state.drafts[day].exercises[exId][setIdx];
+      setObj.done = !setObj.done;
+      saveState();
+      renderWorkoutTab();
+      if (setObj.done) {
+        startTimer(restSec);
+      }
+    }
+
+    function addSet(exId) {
+      const day = state.selectedDay;
+      const sets = state.drafts[day].exercises[exId];
+      const last = sets[sets.length - 1] || { weight: 0, reps: 10 };
+      sets.push({ weight: last.weight, reps: last.reps, done: false });
+      saveState();
+      renderWorkoutTab();
+    }
+
+    function removeSet(exId) {
+      const day = state.selectedDay;
+      const sets = state.drafts[day].exercises[exId];
+      if (sets.length > 1) {
+        sets.pop();
+        saveState();
+        renderWorkoutTab();
+      }
+    }
+
+    function toggleCardio(checked) {
+      state.drafts[state.selectedDay].cardioDone = checked;
+      saveState();
+    }
+
+    function updateWorkoutSummary() {
+      const day = state.selectedDay;
+      const tpl = ROUTINE_TEMPLATES[day];
+      const draft = state.drafts[day];
+
+      let totalSets = 0;
+      let doneSets = 0;
+      let totalVolume = 0;
+
+      tpl.exercises.forEach(ex => {
+        const sets = draft.exercises[ex.id] || [];
+        totalSets += sets.length;
+        sets.forEach(s => {
+          if (s.done) {
+            doneSets += 1;
+            totalVolume += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          }
+        });
+      });
+
+      const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+      document.getElementById("summary-sets").textContent = `${doneSets} / ${totalSets}`;
+      document.getElementById("summary-volume").textContent = `${totalVolume.toLocaleString()} kg`;
+      document.getElementById("summary-progress").textContent = `${pct}%`;
+      document.getElementById("summary-progress-bar").style.width = `${pct}%`;
+    }
+
+    function resetCurrentDayDraft() {
+      showConfirm("오늘 루틴 초기화", `Day ${state.selectedDay}의 현재 체크 상태를 모두 초기화할까요? (기본 무게는 유지됩니다)`, () => {
+        const day = state.selectedDay;
+        const tpl = ROUTINE_TEMPLATES[day];
+        state.drafts[day].cardioDone = false;
+        tpl.exercises.forEach(ex => {
+          state.drafts[day].exercises[ex.id] = ex.defaultSets.map(s => ({ ...s, done: false }));
+        });
+        saveState();
+        renderWorkoutTab();
+        showToast(`Day ${day} 체크 상태를 초기화했습니다.`, "info");
+      });
+    }
+
+    function saveWorkoutSession() {
+      const day = state.selectedDay;
+      const tpl = ROUTINE_TEMPLATES[day];
+      const draft = state.drafts[day];
+
+      let doneSets = 0;
+      let totalVolume = 0;
+      const exerciseDetails = [];
+
+      tpl.exercises.forEach(ex => {
+        const sets = draft.exercises[ex.id] || [];
+        const completed = sets.filter(s => s.done);
+        let best1RM = 0;
+        let exVol = 0;
+        completed.forEach(s => {
+          exVol += (Number(s.weight) || 0) * (Number(s.reps) || 0);
+          const rm = calcEpley1RM(s.weight, s.reps);
+          if (rm > best1RM) best1RM = rm;
+        });
+        doneSets += completed.length;
+        totalVolume += exVol;
+        if (completed.length > 0) {
+          exerciseDetails.push({
+            id: ex.id,
+            name: ex.name,
+            sets: completed.map(s => ({ weight: Number(s.weight) || 0, reps: Number(s.reps) || 0 })),
+            volume: exVol,
+            best1RM
+          });
+        }
+      });
+
+      if (doneSets === 0 && !draft.cardioDone) {
+        showToast("최소 1세트 이상 완료 체크 후 저장해 주세요.", "error");
+        return;
+      }
+
+      const record = {
+        id: "w_" + Date.now(),
+        date: getTodayISO(),
+        timestamp: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }),
+        day,
+        dayTitle: tpl.title,
+        doneSets,
+        totalVolume,
+        cardioDone: !!draft.cardioDone,
+        cardioDesc: tpl.cardio.desc,
+        exercises: exerciseDetails
+      };
+
+      state.workoutHistory.unshift(record);
+      saveState();
+      showToast(`Day ${day} 기록 저장 완료! (${totalVolume.toLocaleString()} kg)`, "success");
+    }
+
+    /*************************************************************************
+     * 6. DIET & WEIGHT TAB
+     *************************************************************************/
+    function changeDietDate(dateStr) {
+      if (!dateStr) return;
+      currentDietDate = dateStr;
+      renderDietTab();
+    }
+
+    function renderDietTab() {
+      document.getElementById("diet-date-input").value = currentDietDate;
+      const log = state.dietLogs[currentDietDate] || {
+        breakfast: false,
+        lunch: false,
+        dinner: false,
+        creatine: false,
+        weight: "",
+        bodyfat: "",
+        memo: ""
+      };
+
+      document.getElementById("meal-breakfast").checked = !!log.breakfast;
+      document.getElementById("meal-lunch").checked = !!log.lunch;
+      document.getElementById("meal-dinner").checked = !!log.dinner;
+      document.getElementById("meal-creatine").checked = !!log.creatine;
+      document.getElementById("diet-weight").value = log.weight || "";
+      document.getElementById("diet-bodyfat").value = log.bodyfat || "";
+      document.getElementById("diet-memo").value = log.memo || "";
+
+      renderWeeklyDietGauge();
+    }
+
+    function updateDietDraft() {
+      const existing = state.dietLogs[currentDietDate] || {};
+      state.dietLogs[currentDietDate] = {
+        ...existing,
+        breakfast: document.getElementById("meal-breakfast").checked,
+        lunch: document.getElementById("meal-lunch").checked,
+        dinner: document.getElementById("meal-dinner").checked,
+        creatine: document.getElementById("meal-creatine").checked,
+      };
+      saveState();
+      renderWeeklyDietGauge();
+    }
+
+    function saveDietLog() {
+      state.dietLogs[currentDietDate] = {
+        breakfast: document.getElementById("meal-breakfast").checked,
+        lunch: document.getElementById("meal-lunch").checked,
+        dinner: document.getElementById("meal-dinner").checked,
+        creatine: document.getElementById("meal-creatine").checked,
+        weight: document.getElementById("diet-weight").value.trim(),
+        bodyfat: document.getElementById("diet-bodyfat").value.trim(),
+        memo: document.getElementById("diet-memo").value.trim(),
+        updatedAt: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      };
+      saveState();
+      renderWeeklyDietGauge();
+      showToast(`${currentDietDate} 식단/체중 기록 저장됨`, "success");
+    }
+
+    function renderWeeklyDietGauge() {
+      const dotsEl = document.getElementById("weekly-diet-dots");
+      dotsEl.innerHTML = "";
+      let totalChecks = 0;
+      const maxChecks = 7 * 4;
+      const dayLabels = ["일", "월", "화", "수", "목", "금", "토"];
+
+      const today = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const offset = d.getTimezoneOffset() * 60000;
+        const iso = new Date(d.getTime() - offset).toISOString().split("T")[0];
+        const log = state.dietLogs[iso];
+        let count = 0;
+        if (log) {
+          if (log.breakfast) count++;
+          if (log.lunch) count++;
+          if (log.dinner) count++;
+          if (log.creatine) count++;
+        }
+        totalChecks += count;
+
+        const isSelected = iso === currentDietDate;
+        let bg = "bg-zinc-900 border-zinc-800 text-zinc-500";
+        if (count === 4) bg = "bg-emerald-500/25 border-emerald-400/60 text-emerald-300";
+        else if (count >= 2) bg = "bg-sky-500/20 border-sky-400/50 text-sky-300";
+        else if (count === 1) bg = "bg-amber-500/15 border-amber-500/40 text-amber-300";
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.onclick = () => changeDietDate(iso);
+        cell.className = `rounded-lg border py-1.5 text-center transition ${bg} ${isSelected ? "ring-2 ring-white/50" : ""}`;
+        cell.innerHTML = `
+          <div class="text-[10px] font-bold">${dayLabels[d.getDay()]}</div>
+          <div class="text-[10px] font-extrabold tabular-nums">${count}/4</div>
+        `;
+        dotsEl.appendChild(cell);
+      }
+
+      const rate = Math.round((totalChecks / maxChecks) * 100);
+      document.getElementById("weekly-diet-rate").textContent = `${rate}%`;
+      document.getElementById("weekly-diet-bar").style.width = `${rate}%`;
+    }
+
+    /*************************************************************************
+     * 7. HISTORY TAB & JSON BACKUP / RESTORE
+     *************************************************************************/
+    function switchHistorySubtab(sub) {
+      activeHistorySubtab = sub;
+      const wBtn = document.getElementById("hist-filter-workout");
+      const dBtn = document.getElementById("hist-filter-diet");
+      const wList = document.getElementById("history-workout-list");
+      const dList = document.getElementById("history-diet-list");
+
+      if (sub === "workout") {
+        wBtn.className = "flex-1 py-2 rounded-lg text-xs font-bold transition bg-zinc-800 text-white";
+        dBtn.className = "flex-1 py-2 rounded-lg text-xs font-bold transition text-zinc-400";
+        wList.classList.remove("hidden");
+        dList.classList.add("hidden");
+      } else {
+        dBtn.className = "flex-1 py-2 rounded-lg text-xs font-bold transition bg-zinc-800 text-white";
+        wBtn.className = "flex-1 py-2 rounded-lg text-xs font-bold transition text-zinc-400";
+        dList.classList.remove("hidden");
+        wList.classList.add("hidden");
+      }
+      renderHistoryTab();
+    }
+
+    function renderHistoryTab() {
+      // Render workout history
+      const wList = document.getElementById("history-workout-list");
+      if (state.workoutHistory.length === 0) {
+        wList.innerHTML = `
+          <div class="glass-card rounded-2xl p-8 text-center">
+            <i class="fa-solid fa-dumbbell text-2xl text-zinc-600 mb-2"></i>
+            <p class="text-sm font-bold text-zinc-400">저장된 운동 기록이 없습니다.</p>
+            <p class="text-xs text-zinc-600 mt-1">오늘 운동 탭에서 기록을 저장해 보세요.</p>
+          </div>
+        `;
+      } else {
+        wList.innerHTML = state.workoutHistory.map(rec => `
+          <details class="glass-card rounded-2xl overflow-hidden group">
+            <summary class="p-4 cursor-pointer list-none flex items-center justify-between gap-2 active:bg-zinc-800/40">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-300">Day ${rec.day}</span>
+                  <span class="text-xs font-bold text-zinc-300">${rec.date}</span>
+                  <span class="text-[10px] text-zinc-500">${rec.timestamp || ""}</span>
+                </div>
+                <p class="text-sm font-extrabold text-white mt-1">${rec.dayTitle}</p>
+                <div class="flex items-center gap-3 mt-1 text-[11px] text-zinc-400 font-semibold">
+                  <span>완료 <strong class="text-white">${rec.doneSets}세트</strong></span>
+                  <span>볼륨 <strong class="text-sky-400">${Number(rec.totalVolume).toLocaleString()} kg</strong></span>
+                  ${rec.cardioDone ? `<span class="text-emerald-400"><i class="fa-solid fa-check mr-0.5"></i>유산소/마무리</span>` : ""}
+                </div>
+              </div>
+              <i class="fa-solid fa-chevron-down text-zinc-500 text-xs group-open:rotate-180 transition"></i>
+            </summary>
+            <div class="px-4 pb-4 pt-2 border-t border-zinc-800/80 space-y-2">
+              ${(rec.exercises || []).map(ex => `
+                <div class="rounded-xl bg-zinc-950/70 border border-zinc-800/70 p-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-zinc-100">${ex.name}</span>
+                    <span class="text-[10px] font-bold text-emerald-400">추정 1RM ${ex.best1RM}kg</span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 mt-1">
+                    ${ex.sets.map((s, i) => `${i + 1}셋: ${s.weight}kg×${s.reps}`).join(" · ")}
+                  </p>
+                </div>
+              `).join("")}
+              <div class="flex justify-end pt-1">
+                <button onclick="deleteWorkoutRecord('${rec.id}')" class="text-[11px] font-bold text-rose-400 px-3 py-1.5 rounded-lg bg-rose-500/10 active:scale-95 transition">
+                  <i class="fa-solid fa-trash mr-1"></i>기록 삭제
+                </button>
+              </div>
+            </div>
+          </details>
+        `).join("");
+      }
+
+      // Render diet history
+      const dList = document.getElementById("history-diet-list");
+      const dates = Object.keys(state.dietLogs).sort((a, b) => b.localeCompare(a));
+      if (dates.length === 0) {
+        dList.innerHTML = `
+          <div class="glass-card rounded-2xl p-8 text-center">
+            <i class="fa-solid fa-weight-scale text-2xl text-zinc-600 mb-2"></i>
+            <p class="text-sm font-bold text-zinc-400">저장된 식단/체중 기록이 없습니다.</p>
+          </div>
+        `;
+      } else {
+        dList.innerHTML = dates.map(date => {
+          const item = state.dietLogs[date];
+          const badges = [
+            item.breakfast ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">아침</span>` : "",
+            item.lunch ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">점심</span>` : "",
+            item.dinner ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">저녁</span>` : "",
+            item.creatine ? `<span class="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 text-[10px] font-bold">크레아틴</span>` : "",
+          ].filter(Boolean).join("");
+          return `
+            <div class="glass-card rounded-2xl p-4">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-extrabold text-zinc-200">${date}</div>
+                  <div class="flex items-center gap-3 mt-1">
+                    ${item.weight ? `<span class="text-sm font-extrabold text-sky-400">${item.weight} kg</span>` : `<span class="text-xs text-zinc-500">체중 미입력</span>`}
+                    ${item.bodyfat ? `<span class="text-sm font-extrabold text-amber-400">${item.bodyfat}%</span>` : ""}
+                  </div>
+                </div>
+                <button onclick="deleteDietRecord('${date}')" class="text-zinc-500 hover:text-rose-400 p-1.5 rounded-lg active:scale-95">
+                  <i class="fa-solid fa-trash text-xs"></i>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5 mt-2.5">${badges || `<span class="text-[10px] text-zinc-500">식단 체크 없음</span>`}</div>
+              ${item.memo ? `<p class="text-xs text-zinc-400 mt-2 bg-zinc-950/60 rounded-lg px-2.5 py-2 border border-zinc-800/70">${item.memo}</p>` : ""}
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    function deleteWorkoutRecord(id) {
+      showConfirm("운동 기록 삭제", "선택한 운동 기록을 삭제할까요?", () => {
+        state.workoutHistory = state.workoutHistory.filter(r => r.id !== id);
+        saveState();
+        renderHistoryTab();
+        showToast("운동 기록이 삭제되었습니다.", "info");
+      });
+    }
+
+    function deleteDietRecord(date) {
+      showConfirm("식단/체중 기록 삭제", `${date} 기록을 삭제할까요?`, () => {
+        delete state.dietLogs[date];
+        saveState();
+        renderHistoryTab();
+        renderWeeklyDietGauge();
+        showToast(`${date} 기록이 삭제되었습니다.`, "info");
+      });
+    }
+
+    function exportDataJSON() {
+      try {
+        const dataStr = JSON.stringify(state, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `hajigang-leanmass-backup-${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("JSON 백업 파일을 다운로드했습니다.", "success");
+      } catch (e) {
+        showToast("내보내기 중 오류가 발생했습니다.", "error");
+      }
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== "object") throw new Error("Invalid JSON");
+          state = {
+            selectedDay: parsed.selectedDay || 1,
+            drafts: parsed.drafts || createInitialDrafts(),
+            workoutHistory: Array.isArray(parsed.workoutHistory) ? parsed.workoutHistory : [],
+            dietLogs: parsed.dietLogs && typeof parsed.dietLogs === "object" ? parsed.dietLogs : {}
+          };
+          saveState();
+          renderWorkoutTab();
+          renderDietTab();
+          renderHistoryTab();
+          showToast("백업 데이터를 성공적으로 복원했습니다!", "success");
+        } catch (err) {
+          showToast("올바른 JSON 백업 파일이 아닙니다.", "error");
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /*************************************************************************
+     * 8. NAVIGATION & INITIALIZATION
+     *************************************************************************/
+    function switchTab(tabName) {
+      ["workout", "diet", "history"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const isCurrent = btn.getAttribute("data-tab") === tabName;
+        btn.className = `nav-btn flex flex-col items-center justify-center gap-1 transition active:scale-95 ${
+          isCurrent ? "text-sky-400" : "text-zinc-500"
+        }`;
+      });
+      if (tabName === "diet") renderDietTab();
+      if (tabName === "history") renderHistoryTab();
+    }
+
+    function initApp() {
+      const today = new Date();
+      const dateText = today.toLocaleDateString("ko-KR", { month: "short", day: "numeric", weekday: "short" });
+      const badgeEl = document.querySelector("#header-date-badge");
+      if (badgeEl) badgeEl.textContent = dateText;
+      renderWorkoutTab();
+      renderDietTab();
+      renderHistoryTab();
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
